@@ -28,7 +28,7 @@
 
     .stock-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; scrollbar-width: none; }
     .stock-strip::-webkit-scrollbar { display: none; }
-    .chip { flex: 0 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; cursor: pointer; min-width: 105px; }
+    .chip { flex: 0 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; cursor: pointer; min-width: 100px; }
     .chip.active { border-color: var(--green); background: #132a2e; }
     .chip-name { font-size: 0.82rem; font-weight: 700; }
     .chip-price { font-size: 0.85rem; margin-top: 2px; }
@@ -37,8 +37,9 @@
     .down { color: var(--red); }
 
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
-    .price-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-    .stock-title { font-size: 1.05rem; font-weight: 700; }
+    .price-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .stock-title { font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .refresh-btn { background: #0f172a; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 3px 8px; font-size: 0.75rem; cursor: pointer; }
     .live-price { font-size: 1.35rem; font-weight: 800; }
     .sub-info { font-size: 0.75rem; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
 
@@ -81,7 +82,7 @@
 
   <div class="topbar">
     <div>
-      <div class="brand">PaperTrade <span id="marketBadge" class="badge">লোড হচ্ছে...</span></div>
+      <div class="brand">PaperTrade <span id="marketBadge" class="badge">সংযোগ হচ্ছে...</span></div>
       <div style="font-size:0.7rem;color:var(--muted);margin-top:2px;">আসল NSE দাম • ভার্চুয়াল টাকা</div>
     </div>
     <div class="balance-box">
@@ -95,12 +96,15 @@
 
   <div class="card">
     <div class="price-header">
-      <div class="stock-title" id="activeName">ITC (NSE)</div>
+      <div class="stock-title">
+        <span id="activeName">ITC (NSE)</span>
+        <button class="refresh-btn" onclick="manualRefresh()">↻ রিফ্রেশ</button>
+      </div>
       <div class="live-price" id="activePrice">₹---</div>
     </div>
     <div class="sub-info">
-      <span id="activeChange">লোড হচ্ছে...</span>
-      <span id="lastUpdated">৫ সেকেন্ড পরপর আপডেট</span>
+      <span id="activeChange">ডেটা আনা হচ্ছে...</span>
+      <span id="lastUpdated">১৫ সেকেন্ড পরপর আপডেট</span>
     </div>
     <canvas id="chartCanvas"></canvas>
   </div>
@@ -168,6 +172,16 @@
 
 <script>
   const STORAGE_KEY = 'papertrade_live_v1';
+  const DEFAULT_LIST = [
+    { symbol: 'ITC.NS', name: 'ITC' },
+    { symbol: 'SBIN.NS', name: 'SBI' },
+    { symbol: 'WIPRO.NS', name: 'Wipro' },
+    { symbol: 'INFY.NS', name: 'Infosys' },
+    { symbol: 'HDFCBANK.NS', name: 'HDFC Bank' },
+    { symbol: 'RELIANCE.NS', name: 'Reliance' },
+    { symbol: 'TCS.NS', name: 'TCS' }
+  ];
+
   let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
     balance: 10000,
     positions: [],
@@ -179,6 +193,7 @@
   let leverage = 1;
   let stockMap = {};
   let activeChartData = null;
+  let chartStatusMsg = 'NSE চার্ট লোড হচ্ছে...';
 
   function saveState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -192,7 +207,6 @@
     window._toastTimer = setTimeout(() => t.style.display = 'none', 2800);
   }
 
-  // Groww Intraday আনুমানিক চার্জ (প্রতি লেগ: ন্যূনতম ₹৫ বা ০.০৫%, সর্বোচ্চ ₹২০ + ট্যাক্স)
   function calcLegCharge(turnover) {
     const brokerage = Math.min(20, Math.max(5, turnover * 0.0005));
     const taxes = turnover * 0.00045 + brokerage * 0.18;
@@ -226,7 +240,7 @@
   function autoRR() {
     const p = stockMap[activeSymbol]?.price;
     if (!p) return;
-    const slDist = Math.max(0.5, p * 0.005); // ০.৫% রিস্ক, ১% রিওয়ার্ড
+    const slDist = Math.max(0.5, p * 0.005);
     if (side === 'BUY') {
       document.getElementById('slInput').value = (p - slDist).toFixed(2);
       document.getElementById('tpInput').value = (p + slDist * 2).toFixed(2);
@@ -299,7 +313,6 @@
     const totalCharge = Number((pos.entryCharge + exitCharge).toFixed(2));
     const netPnl = Number((grossPnl - totalCharge).toFixed(2));
 
-    // এন্ট্রি চার্জ আগেই কাটা হয়েছিল, তাই এখন মার্জিন + গ্রস লাভ - এক্সিট চার্জ ফেরত যাবে
     state.balance = Number((state.balance + pos.margin + grossPnl - exitCharge).toFixed(2));
     state.positions.splice(idx, 1);
     state.history.unshift({
@@ -345,13 +358,16 @@
 
   function renderStrip() {
     const el = document.getElementById('stockStrip');
-    el.innerHTML = Object.values(stockMap).map(s => `
-      <div class="chip ${s.symbol === activeSymbol ? 'active' : ''}" onclick="selectStock('${s.symbol}')">
-        <div class="chip-name">${s.name}</div>
-        <div class="chip-price">₹${s.price.toFixed(2)}</div>
-        <div class="chip-chg ${s.change >= 0 ? 'up' : 'down'}">${s.change >= 0 ? '+' : ''}${s.changePct}%</div>
-      </div>
-    `).join('');
+    el.innerHTML = DEFAULT_LIST.map(item => {
+      const s = stockMap[item.symbol];
+      return `
+        <div class="chip ${item.symbol === activeSymbol ? 'active' : ''}" onclick="selectStock('${item.symbol}')">
+          <div class="chip-name">${item.name}</div>
+          <div class="chip-price">${s ? '₹' + s.price.toFixed(2) : '...'}</div>
+          <div class="chip-chg ${s ? (s.change >= 0 ? 'up' : 'down') : ''}">${s ? (s.change >= 0 ? '+' : '') + s.changePct + '%' : ''}</div>
+        </div>
+      `;
+    }).join('');
   }
 
   function renderAccount() {
@@ -425,7 +441,7 @@
     if (candles.length < 2) {
       ctx.fillStyle = '#94a3b8';
       ctx.font = '13px system-ui';
-      ctx.fillText('NSE চার্ট লোড হচ্ছে...', 20, h / 2);
+      ctx.fillText(chartStatusMsg, 16, h / 2);
       return;
     }
 
@@ -441,7 +457,6 @@
 
     const toY = p => padTop + ((maxP - p) / (maxP - minP)) * chartH;
 
-    // গ্রিড লাইন ও দাম
     ctx.strokeStyle = '#1e293b';
     ctx.fillStyle = '#94a3b8';
     ctx.font = '10px system-ui';
@@ -455,7 +470,6 @@
       ctx.fillText(p.toFixed(1), w - padRight + 4, y + 3);
     }
 
-    // ক্যান্ডেলস্টিক আঁকা
     const step = chartW / candles.length;
     const bodyW = Math.max(2.5, step * 0.62);
 
@@ -475,7 +489,6 @@
       ctx.fillRect(x - bodyW / 2, topY, bodyW, Math.max(1.5, botY - topY));
     });
 
-    // লাইভ দামের দাগ
     const liveP = activeChartData.price;
     const liveY = toY(liveP);
     ctx.save();
@@ -490,15 +503,22 @@
 
   async function selectStock(symbol) {
     activeSymbol = symbol;
+    activeChartData = null;
+    chartStatusMsg = 'চার্ট লোড হচ্ছে...';
     renderStrip();
+    drawChart();
     await loadActiveChart();
   }
 
   async function loadActiveChart() {
     try {
       const res = await fetch(`/api/chart/${encodeURIComponent(activeSymbol)}`);
-      if (!res.ok) return;
       const data = await res.json();
+      if (!res.ok) {
+        chartStatusMsg = `লোড হয়নি: ${data.error || 'সার্ভার ব্যস্ত'} (রিফ্রেশ চাপুন)`;
+        drawChart();
+        return;
+      }
       activeChartData = data;
       stockMap[data.symbol] = data;
 
@@ -518,13 +538,17 @@
       }
 
       document.getElementById('lastUpdated').textContent = 'আপডেট: ' + new Date().toLocaleTimeString('bn-BD');
+      renderStrip();
       updateOrderInfo();
       drawChart();
       renderAccount();
-    } catch (e) {}
+    } catch (e) {
+      chartStatusMsg = 'সার্ভারের সাথে সংযোগ হচ্ছে না — একটু পর ↻ রিফ্রেশ চাপুন';
+      drawChart();
+    }
   }
 
-  async function refreshAllStocks() {
+  async function refreshStockStrip() {
     try {
       const res = await fetch('/api/stocks');
       if (!res.ok) return;
@@ -532,13 +556,30 @@
       list.forEach(s => stockMap[s.symbol] = s);
       renderStrip();
       checkAutoSLTP();
-      await loadActiveChart();
+      renderAccount();
     } catch (e) {}
   }
 
+  function manualRefresh() {
+    showToast('নতুন দাম আনা হচ্ছে...');
+    loadActiveChart();
+    refreshStockStrip();
+  }
+
   window.addEventListener('resize', drawChart);
-  refreshAllStocks();
-  setInterval(refreshAllStocks, 5000);
+  renderStrip();
+  renderAccount();
+  drawChart();
+
+  // প্রথমেই দ্রুত শুধু চার্ট লোড হবে, তারপর ব্যাকগ্রাউন্ডে বাকি স্টকগুলো
+  loadActiveChart();
+  setTimeout(refreshStockStrip, 1200);
+
+  // প্রতি ১৫ সেকেন্ড পরপর আপডেট
+  setInterval(() => {
+    loadActiveChart();
+    refreshStockStrip();
+  }, 15000);
 </script>
 </body>
 </html>
