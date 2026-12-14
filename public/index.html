@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaperTrade Live — আসল NSE দামে প্র্যাকটিস</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #00d09c;
+      --red: #eb5b3c;
+      --yellow: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 12px; max-width: 600px; margin: 0 auto; padding-bottom: 40px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+    .brand { font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .badge { font-size: 0.7rem; padding: 2px 7px; border-radius: 99px; background: #064e3b; color: var(--green); font-weight: 600; }
+    .badge.closed { background: #3f2e18; color: var(--yellow); }
+    .balance-box { text-align: right; }
+    .balance-label { font-size: 0.7rem; color: var(--muted); }
+    .balance-val { font-size: 1rem; font-weight: 700; color: var(--green); }
+    .reset-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; cursor: pointer; margin-top: 2px; }
+
+    .stock-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; scrollbar-width: none; }
+    .stock-strip::-webkit-scrollbar { display: none; }
+    .chip { flex: 0 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; cursor: pointer; min-width: 105px; }
+    .chip.active { border-color: var(--green); background: #132a2e; }
+    .chip-name { font-size: 0.82rem; font-weight: 700; }
+    .chip-price { font-size: 0.85rem; margin-top: 2px; }
+    .chip-chg { font-size: 0.72rem; margin-top: 1px; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+    .price-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .stock-title { font-size: 1.05rem; font-weight: 700; }
+    .live-price { font-size: 1.35rem; font-weight: 800; }
+    .sub-info { font-size: 0.75rem; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+
+    canvas { width: 100%; height: 220px; display: block; background: #0b1220; border-radius: 8px; }
+
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .tab-btn { padding: 9px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--muted); font-weight: 700; cursor: pointer; }
+    .tab-btn.buy.active { background: var(--green); color: #042f2e; border-color: var(--green); }
+    .tab-btn.sell.active { background: var(--red); color: #fff; border-color: var(--red); }
+
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .label { font-size: 0.82rem; color: var(--muted); }
+    .qty-box { display: flex; align-items: center; gap: 6px; }
+    .qty-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 1.1rem; cursor: pointer; }
+    input[type="number"] { background: #0f172a; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 8px; width: 90px; font-size: 0.9rem; text-align: center; }
+
+    .lev-group { display: flex; gap: 6px; }
+    .lev-btn { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--muted); font-size: 0.78rem; cursor: pointer; }
+    .lev-btn.active { border-color: var(--yellow); color: var(--yellow); }
+
+    .sl-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: end; margin-bottom: 10px; }
+    .sl-grid input { width: 100%; text-align: left; }
+    .rr-btn { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--yellow); background: #2b2110; color: var(--yellow); font-size: 0.75rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+    .summary-line { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-bottom: 10px; }
+    .submit-btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 0.95rem; font-weight: 800; cursor: pointer; }
+    .submit-btn.buy { background: var(--green); color: #042f2e; }
+    .submit-btn.sell { background: var(--red); color: #fff; }
+
+    .section-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; }
+    .pos-item { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+    .pos-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .pos-meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 6px; }
+    .exit-btn { width: 100%; padding: 7px; border-radius: 7px; border: none; background: var(--red); color: #fff; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+    .empty { font-size: 0.8rem; color: var(--muted); text-align: center; padding: 10px 0; }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #020617; border: 1px solid var(--green); color: var(--text); padding: 9px 14px; border-radius: 10px; font-size: 0.82rem; display: none; z-index: 99; }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div>
+      <div class="brand">PaperTrade <span id="marketBadge" class="badge">লোড হচ্ছে...</span></div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:2px;">আসল NSE দাম • ভার্চুয়াল টাকা</div>
+    </div>
+    <div class="balance-box">
+      <div class="balance-label">ভার্চুয়াল ব্যালেন্স</div>
+      <div class="balance-val" id="balanceDisplay">₹10,000.00</div>
+      <button class="reset-btn" onclick="resetAccount()">রিসেট করুন</button>
+    </div>
+  </div>
+
+  <div class="stock-strip" id="stockStrip"></div>
+
+  <div class="card">
+    <div class="price-header">
+      <div class="stock-title" id="activeName">ITC (NSE)</div>
+      <div class="live-price" id="activePrice">₹---</div>
+    </div>
+    <div class="sub-info">
+      <span id="activeChange">লোড হচ্ছে...</span>
+      <span id="lastUpdated">৫ সেকেন্ড পরপর আপডেট</span>
+    </div>
+    <canvas id="chartCanvas"></canvas>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button id="buyTab" class="tab-btn buy active" onclick="setSide('BUY')">BUY / কিনুন</button>
+      <button id="sellTab" class="tab-btn sell" onclick="setSide('SELL')">SELL / বিক্রি</button>
+    </div>
+
+    <div class="row">
+      <span class="label">শেয়ারের সংখ্যা (Qty)</span>
+      <div class="qty-box">
+        <button class="qty-btn" onclick="changeQty(-1)">−</button>
+        <input type="number" id="qtyInput" value="5" min="1" oninput="updateOrderInfo()" />
+        <button class="qty-btn" onclick="changeQty(1)">+</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">মার্জিন (Intraday)</span>
+      <div class="lev-group">
+        <button id="lev1" class="lev-btn active" onclick="setLeverage(1)">1x (নিজের টাকা)</button>
+        <button id="lev5" class="lev-btn" onclick="setLeverage(5)">5x (মার্জিন)</button>
+      </div>
+    </div>
+
+    <div class="sl-grid">
+      <div>
+        <div class="label" style="margin-bottom:3px;">Stop-Loss (ঐচ্ছিক)</div>
+        <input type="number" id="slInput" step="0.05" placeholder="SL দাম" />
+      </div>
+      <div>
+        <div class="label" style="margin-bottom:3px;">Target (ঐচ্ছিক)</div>
+        <input type="number" id="tpInput" step="0.05" placeholder="Target দাম" />
+      </div>
+      <button class="rr-btn" onclick="autoRR()">1:2 R:R</button>
+    </div>
+
+    <div class="summary-line">
+      <span>প্রয়োজনীয় টাকা: <strong id="marginReq" style="color:var(--text);">₹0</strong></span>
+      <span>আনুমানিক চার্জ: <strong id="estCharge" style="color:var(--yellow);">₹0</strong></span>
+    </div>
+
+    <button id="submitBtn" class="submit-btn buy" onclick="placeOrder()">BUY অর্ডার বসান</button>
+  </div>
+
+  <div class="card">
+    <div class="section-title">
+      <span>চলমান ট্রেড (Positions)</span>
+      <span id="openPnlTotal">₹0.00</span>
+    </div>
+    <div id="positionsList"><div class="empty">কোনো চলমান ট্রেড নেই</div></div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">
+      <span>সম্পন্ন ট্রেড (History)</span>
+      <span id="realizedTotal" style="font-size:0.8rem;"></span>
+    </div>
+    <div id="historyList"><div class="empty">এখনো কোনো ট্রেড বন্ধ করা হয়নি</div></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+  const STORAGE_KEY = 'papertrade_live_v1';
+  let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
+    balance: 10000,
+    positions: [],
+    history: []
+  };
+
+  let activeSymbol = 'ITC.NS';
+  let side = 'BUY';
+  let leverage = 1;
+  let stockMap = {};
+  let activeChartData = null;
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => t.style.display = 'none', 2800);
+  }
+
+  // Groww Intraday আনুমানিক চার্জ (প্রতি লেগ: ন্যূনতম ₹৫ বা ০.০৫%, সর্বোচ্চ ₹২০ + ট্যাক্স)
+  function calcLegCharge(turnover) {
+    const brokerage = Math.min(20, Math.max(5, turnover * 0.0005));
+    const taxes = turnover * 0.00045 + brokerage * 0.18;
+    return Number((brokerage + taxes).toFixed(2));
+  }
+
+  function setSide(s) {
+    side = s;
+    document.getElementById('buyTab').classList.toggle('active', s === 'BUY');
+    document.getElementById('sellTab').classList.toggle('active', s === 'SELL');
+    const btn = document.getElementById('submitBtn');
+    btn.className = 'submit-btn ' + (s === 'BUY' ? 'buy' : 'sell');
+    btn.textContent = s === 'BUY' ? 'BUY অর্ডার বসান' : 'SELL অর্ডার বসান';
+    document.getElementById('slInput').value = '';
+    document.getElementById('tpInput').value = '';
+  }
+
+  function setLeverage(l) {
+    leverage = l;
+    document.getElementById('lev1').classList.toggle('active', l === 1);
+    document.getElementById('lev5').classList.toggle('active', l === 5);
+    updateOrderInfo();
+  }
+
+  function changeQty(delta) {
+    const inp = document.getElementById('qtyInput');
+    inp.value = Math.max(1, (parseInt(inp.value) || 1) + delta);
+    updateOrderInfo();
+  }
+
+  function autoRR() {
+    const p = stockMap[activeSymbol]?.price;
+    if (!p) return;
+    const slDist = Math.max(0.5, p * 0.005); // ০.৫% রিস্ক, ১% রিওয়ার্ড
+    if (side === 'BUY') {
+      document.getElementById('slInput').value = (p - slDist).toFixed(2);
+      document.getElementById('tpInput').value = (p + slDist * 2).toFixed(2);
+    } else {
+      document.getElementById('slInput').value = (p + slDist).toFixed(2);
+      document.getElementById('tpInput').value = (p - slDist * 2).toFixed(2);
+    }
+  }
+
+  function updateOrderInfo() {
+    const p = stockMap[activeSymbol]?.price || 0;
+    const qty = Math.max(1, parseInt(document.getElementById('qtyInput').value) || 1);
+    const turnover = p * qty;
+    const margin = turnover / leverage;
+    const roundTripCharge = turnover ? calcLegCharge(turnover) * 2 : 0;
+    document.getElementById('marginReq').textContent = `₹${margin.toFixed(2)}`;
+    document.getElementById('estCharge').textContent = `₹${roundTripCharge.toFixed(2)}`;
+  }
+
+  function placeOrder() {
+    const stock = stockMap[activeSymbol];
+    if (!stock || !stock.price) return showToast('দাম লোড হওয়া পর্যন্ত অপেক্ষা করুন');
+    const qty = parseInt(document.getElementById('qtyInput').value) || 0;
+    if (qty <= 0) return showToast('সঠিক শেয়ার সংখ্যা দিন');
+
+    const price = stock.price;
+    const turnover = price * qty;
+    const margin = Number((turnover / leverage).toFixed(2));
+    const entryCharge = calcLegCharge(turnover);
+
+    if (margin + entryCharge > state.balance) {
+      return showToast('পর্যাপ্ত ভার্চুয়াল ব্যালেন্স নেই!');
+    }
+
+    const sl = parseFloat(document.getElementById('slInput').value) || null;
+    const tp = parseFloat(document.getElementById('tpInput').value) || null;
+
+    state.balance = Number((state.balance - margin - entryCharge).toFixed(2));
+    state.positions.unshift({
+      id: Date.now(),
+      symbol: stock.symbol,
+      name: stock.name,
+      side,
+      qty,
+      leverage,
+      entryPrice: price,
+      margin,
+      entryCharge,
+      sl,
+      tp,
+      time: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+    });
+
+    saveState();
+    renderAccount();
+    drawChart();
+    showToast(`${stock.name} (${qty}টি) ₹${price}-এ ${side} হয়েছে`);
+  }
+
+  function closePosition(id, reason = 'Manual Exit') {
+    const idx = state.positions.findIndex(p => p.id === id);
+    if (idx === -1) return;
+    const pos = state.positions[idx];
+    const currentPrice = stockMap[pos.symbol]?.price || pos.entryPrice;
+
+    const grossPnl = pos.side === 'BUY'
+      ? (currentPrice - pos.entryPrice) * pos.qty
+      : (pos.entryPrice - currentPrice) * pos.qty;
+    const exitCharge = calcLegCharge(currentPrice * pos.qty);
+    const totalCharge = Number((pos.entryCharge + exitCharge).toFixed(2));
+    const netPnl = Number((grossPnl - totalCharge).toFixed(2));
+
+    // এন্ট্রি চার্জ আগেই কাটা হয়েছিল, তাই এখন মার্জিন + গ্রস লাভ - এক্সিট চার্জ ফেরত যাবে
+    state.balance = Number((state.balance + pos.margin + grossPnl - exitCharge).toFixed(2));
+    state.positions.splice(idx, 1);
+    state.history.unshift({
+      ...pos,
+      exitPrice: currentPrice,
+      totalCharge,
+      netPnl,
+      reason,
+      exitTime: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+    });
+
+    if (state.history.length > 30) state.history.pop();
+    saveState();
+    renderAccount();
+    drawChart();
+    showToast(`${pos.name} Exit (${reason}): ${netPnl >= 0 ? '+' : ''}₹${netPnl.toFixed(2)}`);
+  }
+
+  function checkAutoSLTP() {
+    for (const pos of [...state.positions]) {
+      const price = stockMap[pos.symbol]?.price;
+      if (!price) continue;
+      if (pos.side === 'BUY') {
+        if (pos.sl && price <= pos.sl) closePosition(pos.id, 'Stop-Loss Hit');
+        else if (pos.tp && price >= pos.tp) closePosition(pos.id, 'Target Hit');
+      } else {
+        if (pos.sl && price >= pos.sl) closePosition(pos.id, 'Stop-Loss Hit');
+        else if (pos.tp && price <= pos.tp) closePosition(pos.id, 'Target Hit');
+      }
+    }
+  }
+
+  function resetAccount() {
+    const amt = prompt('নতুন ভার্চুয়াল ব্যালেন্স কত টাকা রাখতে চান? (যেমন: 10000)', '10000');
+    const num = parseFloat(amt);
+    if (!num || num < 100) return;
+    state = { balance: num, positions: [], history: [] };
+    saveState();
+    renderAccount();
+    drawChart();
+    showToast(`ব্যালেন্স ₹${num.toLocaleString('en-IN')}-এ রিসেট হয়েছে`);
+  }
+
+  function renderStrip() {
+    const el = document.getElementById('stockStrip');
+    el.innerHTML = Object.values(stockMap).map(s => `
+      <div class="chip ${s.symbol === activeSymbol ? 'active' : ''}" onclick="selectStock('${s.symbol}')">
+        <div class="chip-name">${s.name}</div>
+        <div class="chip-price">₹${s.price.toFixed(2)}</div>
+        <div class="chip-chg ${s.change >= 0 ? 'up' : 'down'}">${s.change >= 0 ? '+' : ''}${s.changePct}%</div>
+      </div>
+    `).join('');
+  }
+
+  function renderAccount() {
+    document.getElementById('balanceDisplay').textContent = `₹${state.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
+    const posEl = document.getElementById('positionsList');
+    let openTotal = 0;
+    if (state.positions.length === 0) {
+      posEl.innerHTML = '<div class="empty">কোনো চলমান ট্রেড নেই</div>';
+    } else {
+      posEl.innerHTML = state.positions.map(pos => {
+        const ltp = stockMap[pos.symbol]?.price || pos.entryPrice;
+        const gross = pos.side === 'BUY' ? (ltp - pos.entryPrice) * pos.qty : (pos.entryPrice - ltp) * pos.qty;
+        openTotal += gross;
+        return `
+          <div class="pos-item">
+            <div class="pos-top">
+              <strong>${pos.name} <span style="color:${pos.side === 'BUY' ? 'var(--green)' : 'var(--red)'}">(${pos.side} × ${pos.qty})</span></strong>
+              <strong class="${gross >= 0 ? 'up' : 'down'}">${gross >= 0 ? '+' : ''}₹${gross.toFixed(2)}</strong>
+            </div>
+            <div class="pos-meta">
+              Entry: ₹${pos.entryPrice.toFixed(2)} • লাইভ: ₹${ltp.toFixed(2)}
+              ${pos.sl ? ` • SL: ₹${pos.sl}` : ''}${pos.tp ? ` • TP: ₹${pos.tp}` : ''}
+            </div>
+            <button class="exit-btn" onclick="closePosition(${pos.id})">এক্ষুনি Exit / বিক্রি করুন</button>
+          </div>
+        `;
+      }).join('');
+    }
+    const openEl = document.getElementById('openPnlTotal');
+    openEl.textContent = `${openTotal >= 0 ? '+' : ''}₹${openTotal.toFixed(2)}`;
+    openEl.className = openTotal >= 0 ? 'up' : 'down';
+
+    const histEl = document.getElementById('historyList');
+    const netAll = state.history.reduce((a, b) => a + b.netPnl, 0);
+    const rEl = document.getElementById('realizedTotal');
+    rEl.textContent = state.history.length ? `মোট নিট: ${netAll >= 0 ? '+' : ''}₹${netAll.toFixed(2)}` : '';
+    rEl.className = netAll >= 0 ? 'up' : 'down';
+
+    if (state.history.length === 0) {
+      histEl.innerHTML = '<div class="empty">এখনো কোনো ট্রেড বন্ধ করা হয়নি</div>';
+    } else {
+      histEl.innerHTML = state.history.map(h => `
+        <div class="pos-item">
+          <div class="pos-top">
+            <span><strong>${h.name}</strong> (${h.side} × ${h.qty})</span>
+            <strong class="${h.netPnl >= 0 ? 'up' : 'down'}">${h.netPnl >= 0 ? '+' : ''}₹${h.netPnl.toFixed(2)}</strong>
+          </div>
+          <div class="pos-meta" style="margin-bottom:0;">
+            Entry ₹${h.entryPrice} → Exit ₹${h.exitPrice} • চার্জ: ₹${h.totalCharge} • ${h.reason}
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+
+  function drawChart() {
+    const canvas = document.getElementById('chartCanvas');
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+
+    const w = rect.width;
+    const h = rect.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const candles = activeChartData?.candles?.slice(-45) || [];
+    if (candles.length < 2) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '13px system-ui';
+      ctx.fillText('NSE চার্ট লোড হচ্ছে...', 20, h / 2);
+      return;
+    }
+
+    const padRight = 56, padTop = 14, padBottom = 16, padLeft = 8;
+    const chartW = w - padLeft - padRight;
+    const chartH = h - padTop - padBottom;
+
+    let minP = Math.min(...candles.map(c => c.low));
+    let maxP = Math.max(...candles.map(c => c.high));
+    const padRange = (maxP - minP) * 0.08 || 1;
+    minP -= padRange;
+    maxP += padRange;
+
+    const toY = p => padTop + ((maxP - p) / (maxP - minP)) * chartH;
+
+    // গ্রিড লাইন ও দাম
+    ctx.strokeStyle = '#1e293b';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '10px system-ui';
+    for (let i = 0; i <= 4; i++) {
+      const p = minP + ((maxP - minP) * i) / 4;
+      const y = toY(p);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, y);
+      ctx.lineTo(w - padRight, y);
+      ctx.stroke();
+      ctx.fillText(p.toFixed(1), w - padRight + 4, y + 3);
+    }
+
+    // ক্যান্ডেলস্টিক আঁকা
+    const step = chartW / candles.length;
+    const bodyW = Math.max(2.5, step * 0.62);
+
+    candles.forEach((c, i) => {
+      const x = padLeft + i * step + step / 2;
+      const isUp = c.close >= c.open;
+      ctx.strokeStyle = isUp ? '#00d09c' : '#eb5b3c';
+      ctx.fillStyle = isUp ? '#00d09c' : '#eb5b3c';
+
+      ctx.beginPath();
+      ctx.moveTo(x, toY(c.high));
+      ctx.lineTo(x, toY(c.low));
+      ctx.stroke();
+
+      const topY = toY(Math.max(c.open, c.close));
+      const botY = toY(Math.min(c.open, c.close));
+      ctx.fillRect(x - bodyW / 2, topY, bodyW, Math.max(1.5, botY - topY));
+    });
+
+    // লাইভ দামের দাগ
+    const liveP = activeChartData.price;
+    const liveY = toY(liveP);
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(padLeft, liveY);
+    ctx.lineTo(w - padRight, liveY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  async function selectStock(symbol) {
+    activeSymbol = symbol;
+    renderStrip();
+    await loadActiveChart();
+  }
+
+  async function loadActiveChart() {
+    try {
+      const res = await fetch(`/api/chart/${encodeURIComponent(activeSymbol)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      activeChartData = data;
+      stockMap[data.symbol] = data;
+
+      document.getElementById('activeName').textContent = `${data.name} (NSE)`;
+      document.getElementById('activePrice').textContent = `₹${data.price.toFixed(2)}`;
+      const chgEl = document.getElementById('activeChange');
+      chgEl.textContent = `${data.change >= 0 ? '+' : ''}₹${data.change.toFixed(2)} (${data.changePct}%)`;
+      chgEl.className = data.change >= 0 ? 'up' : 'down';
+
+      const badge = document.getElementById('marketBadge');
+      if (data.marketState === 'REGULAR') {
+        badge.textContent = 'LIVE মার্কেট';
+        badge.className = 'badge';
+      } else {
+        badge.textContent = 'মার্কেট বন্ধ (শেষ দাম)';
+        badge.className = 'badge closed';
+      }
+
+      document.getElementById('lastUpdated').textContent = 'আপডেট: ' + new Date().toLocaleTimeString('bn-BD');
+      updateOrderInfo();
+      drawChart();
+      renderAccount();
+    } catch (e) {}
+  }
+
+  async function refreshAllStocks() {
+    try {
+      const res = await fetch('/api/stocks');
+      if (!res.ok) return;
+      const list = await res.json();
+      list.forEach(s => stockMap[s.symbol] = s);
+      renderStrip();
+      checkAutoSLTP();
+      await loadActiveChart();
+    } catch (e) {}
+  }
+
+  window.addEventListener('resize', drawChart);
+  refreshAllStocks();
+  setInterval(refreshAllStocks, 5000);
+</script>
+</body>
+</html>
